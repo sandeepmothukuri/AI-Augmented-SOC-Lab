@@ -39,8 +39,16 @@ hive_client = TheHiveClient()
 class AlertPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    alert_id: str = Field(min_length=1, max_length=128)
-    source: str = Field(min_length=1, max_length=32)
+    alert_id: str = Field(
+        min_length=1,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+    )
+    source: str = Field(
+        min_length=1,
+        max_length=32,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,31}$",
+    )
     rule_id: str | None = Field(default=None, max_length=128)
     rule_description: str = Field(min_length=1, max_length=4096)
     severity: int = Field(ge=1, le=15)
