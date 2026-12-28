@@ -15,6 +15,28 @@ param (
 
 $ErrorActionPreference = "Stop"
 
+function Invoke-LabCompose([string]$File) {
+    if ($script:StandaloneCompose) {
+        & docker-compose -f $File up -d
+    } else {
+        & docker compose -f $File up -d
+    }
+    if ($LASTEXITCODE -ne 0) {
+        throw "Compose failed for $File (exit $LASTEXITCODE)"
+    }
+}
+
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Docker CLI required.' }
+& docker compose version *> $null
+$script:StandaloneCompose = $LASTEXITCODE -ne 0
+if ($script:StandaloneCompose) {
+    if (-not (Get-Command docker-compose -ErrorAction SilentlyContinue)) { throw 'Docker Compose required.' }
+    & docker-compose version | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Docker Compose version check failed.' }
+}
+& docker info | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Docker engine unavailable.' }
+
 function Write-Log {
     param([string]$Message)
     Write-Host "[+] $Message" -ForegroundColor Green
@@ -63,8 +85,10 @@ function Test-Prerequisites {
 function Initialize-Network {
     Write-Log "Ensuring Docker network 'soc-network' exists..."
     $networkExists = docker network ls --filter name=^soc-network$ --format "{{.Name}}"
+    if ($LASTEXITCODE -ne 0) { throw "Docker network operation failed." }
     if (-not $networkExists) {
         docker network create soc-network | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Docker network operation failed." }
         Write-Log "Created Docker network 'soc-network'"
     } else {
         Write-Log "Network 'soc-network' already exists."
@@ -77,7 +101,7 @@ function Deploy-Service {
         [string]$ComposeFile
     )
     Write-Log "Deploying $ServiceName using $ComposeFile..."
-    docker compose -f $ComposeFile up -d
+    Invoke-LabCompose $ComposeFile
     Write-Log "$ServiceName deployed successfully."
 }
 
@@ -135,7 +159,7 @@ if ($Tiered -or (-not (Test-Path $unifiedCompose))) {
     Deploy-Service -ServiceName "Ollama & AI Engine" -ComposeFile (Join-Path $dockerDir "docker-compose.ollama.yml")
 } else {
     Write-Log "Deploying unified stack via root docker-compose.yml..."
-    docker compose -f $unifiedCompose up -d
+    Invoke-LabCompose $unifiedCompose
 }
 
 Show-Summary
