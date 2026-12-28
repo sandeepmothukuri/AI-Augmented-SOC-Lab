@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from analyzer import AlertAnalyzer
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from thehive_client import TheHiveClient
 
@@ -66,6 +67,11 @@ class TriageResult(BaseModel):
     ai_model: str
     processing_time_ms: int = Field(ge=0)
     timestamp: str
+
+
+@app.get("/", include_in_schema=False)
+async def docs_redirect():
+    return RedirectResponse("/docs")
 
 
 @app.get("/health")
