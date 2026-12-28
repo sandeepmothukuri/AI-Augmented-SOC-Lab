@@ -14,7 +14,13 @@ err() { echo -e "${RED}[-]${NC} $1"; exit 1; }
 check_requirements() {
     log "Checking requirements..."
     command -v docker >/dev/null 2>&1 || err "Docker not found. Install Docker first."
-    command -v docker-compose >/dev/null 2>&1 || err "docker-compose not found."
+    if docker compose version >/dev/null 2>&1; then
+        DC=(docker compose)
+    elif docker-compose version >/dev/null 2>&1; then
+        DC=(docker-compose)
+    else
+        err "Docker Compose is required."
+    fi
 
     TOTAL_MEM=$(free -g | awk '/^Mem:/{print $2}')
     if [ "$TOTAL_MEM" -lt 16 ]; then
@@ -35,14 +41,14 @@ set_system_params() {
 
 create_network() {
     log "Creating SOC network..."
-    docker network create soc-network 2>/dev/null || warn "Network 'soc-network' already exists"
+    docker network inspect soc-network >/dev/null 2>&1 || docker network create soc-network || err "Cannot create soc-network"
 }
 
 deploy_service() {
     local name=$1
     local file=$2
     log "Deploying $name..."
-    docker-compose -f "$file" up -d
+    "${DC[@]}" -f "$file" up -d
     log "$name deployed"
 }
 
@@ -116,7 +122,7 @@ main() {
         deploy_service "Ollama + AI Engine" "$DOCKER_DIR/docker-compose.ollama.yml"
     else
         log "Deploying unified stack via root docker-compose.yml..."
-        docker compose -f "$UNIFIED_COMPOSE" up -d
+        "${DC[@]}" -f "$UNIFIED_COMPOSE" up -d
     fi
 
     wait_for_service "AI Engine" "http://localhost:8888/health" 120

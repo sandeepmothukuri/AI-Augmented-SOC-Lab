@@ -47,7 +47,30 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Compare dependency inputs before requesting GitHub review
+        id: inputs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git diff --name-only -z "$BASE...$HEAD" > "$RUNNER_TEMP/changed"
+          review=false
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              *.sh|*.ps1|*.py|*.md) ;;
+              .github/workflows/*.yml|.github/workflows/*.yaml)
+                # Action revisions are dependency inputs too.
+                git show "$BASE:$path" | grep -E '^[[:space:]-]*uses[[:space:]]*:' > "$RUNNER_TEMP/base-actions"
+                git show "$HEAD:$path" | grep -E '^[[:space:]-]*uses[[:space:]]*:' > "$RUNNER_TEMP/head-actions"
+                cmp -s "$RUNNER_TEMP/base-actions" "$RUNNER_TEMP/head-actions" || review=true ;;
+              *) review=true ;;
+            esac
+          done < "$RUNNER_TEMP/changed"
+          echo "review=$review" >> "$GITHUB_OUTPUT"
       - name: Review dependency changes
+        if: steps.inputs.outputs.review == 'true'
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
