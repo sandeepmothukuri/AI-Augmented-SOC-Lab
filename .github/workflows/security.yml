@@ -62,8 +62,8 @@ jobs:
               *.sh|*.ps1|*.py|*.md) ;;
               .github/workflows/*.yml|.github/workflows/*.yaml)
                 # Action revisions are dependency inputs too.
-                git show "$BASE:$path" | grep 'uses:' > "$RUNNER_TEMP/base-actions"
-                git show "$HEAD:$path" | grep 'uses:' > "$RUNNER_TEMP/head-actions"
+                git show "$BASE:$path" | grep -E '^[[:space:]-]*uses[[:space:]]*:' > "$RUNNER_TEMP/base-actions"
+                git show "$HEAD:$path" | grep -E '^[[:space:]-]*uses[[:space:]]*:' > "$RUNNER_TEMP/head-actions"
                 cmp -s "$RUNNER_TEMP/base-actions" "$RUNNER_TEMP/head-actions" || review=true ;;
               *) review=true ;;
             esac
