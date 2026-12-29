@@ -15,7 +15,9 @@ jobs:
   log-stargazer:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Refresh STARGAZERS.md
         env:
@@ -29,7 +31,7 @@ jobs:
           gh api -H "Accept: application/vnd.github.star+json" \
             --paginate "/repos/${REPO}/stargazers" \
             | jq -r '.[] | "\(.starred_at)|\(.user.login)|\(.user.html_url)"' \
-            > /tmp/stars.txt || true
+            > "$RUNNER_TEMP/stars.txt"
 
           {
             echo "# ⭐ Stargazers — ${REPO}"
@@ -38,16 +40,17 @@ jobs:
             echo ""
             echo "| Date | User | Profile |"
             echo "|---|---|---|"
-            sort -r /tmp/stars.txt \
+            sort -r "$RUNNER_TEMP/stars.txt" \
               | awk -F'|' '{printf "| %s | @%s | <%s> |\n", substr($1,1,10), $2, $3}'
           } > STARGAZERS.md
 
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet STARGAZERS.md 2>/dev/null; then
-            git add STARGAZERS.md
+          git add -- STARGAZERS.md
+          if ! git diff --cached --quiet -- STARGAZERS.md; then
             git commit -m "chore: refresh stargazer log"
-            git push
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" \
+              "HEAD:${GITHUB_REF_NAME}"
           else
             echo "No stargazer changes."
           fi
@@ -56,10 +59,12 @@ jobs:
         if: github.event_name == 'watch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STARGAZER_LOGIN: ${{ github.event.sender.login }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
         run: |
-          USER="${{ github.event.sender.login }}"
+          USER="${STARGAZER_LOGIN}"
           # Skip if it's the repo owner self-starring
-          if [ "$USER" = "${{ github.repository_owner }}" ]; then
+          if [ "$USER" = "${REPOSITORY_OWNER}" ]; then
             echo "Owner self-star — skipping notification."
             exit 0
           fi
