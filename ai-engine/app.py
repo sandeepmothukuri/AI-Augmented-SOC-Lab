@@ -8,6 +8,7 @@ from analyzer import AlertAnalyzer
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+from log_fields import log_id
 from pydantic import BaseModel, ConfigDict, Field
 from thehive_client import TheHiveClient
 
@@ -90,12 +91,13 @@ async def health():
 @app.post("/analyze", response_model=TriageResult)
 async def analyze_alert(alert: AlertPayload, background_tasks: BackgroundTasks):
     start = datetime.now(timezone.utc)
-    logger.info("Analyzing alert %s from %s", alert.alert_id, alert.source)
+    alert_log_id = log_id(alert.alert_id)
+    logger.info("Analyzing alert %s from %s", alert_log_id, log_id(alert.source))
 
     try:
         result = await analyzer.analyze(alert.model_dump())
     except Exception as exc:
-        logger.error("Analysis failed for %s: %s", alert.alert_id, exc)
+        logger.error("Analysis failed for %s: %s", alert_log_id, type(exc).__name__)
         raise HTTPException(status_code=500, detail="Alert analysis failed") from exc
 
     elapsed_ms = int((datetime.now(timezone.utc) - start).total_seconds() * 1000)
@@ -109,7 +111,7 @@ async def analyze_alert(alert: AlertPayload, background_tasks: BackgroundTasks):
     validated = TriageResult.model_validate(result)
     logger.info(
         "Alert %s -> verdict=%s severity=%s (%sms)",
-        alert.alert_id,
+        alert_log_id,
         validated.verdict,
         validated.severity_normalized,
         elapsed_ms,

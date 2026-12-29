@@ -143,8 +143,8 @@ class AlertAnalyzer:
             try:
                 decision = TriageDecision.model_validate(candidate)
                 return decision.model_dump()
-            except ValidationError as exc:
-                logger.warning("Invalid LLM triage contract: %s", exc)
+            except ValidationError:
+                logger.warning("Invalid LLM triage contract")
 
         return {
             "verdict": "ENRICH",
@@ -192,7 +192,7 @@ class AlertAnalyzer:
             }
         except Exception as exc:
             self._stats["errors"] += 1
-            logger.exception("LLM analysis error: %s", exc)
+            logger.error("LLM analysis error: %s", type(exc).__name__)
             raise
 
     def _lookup_runbook(self, text: str) -> dict[str, Any] | None:
@@ -221,7 +221,7 @@ class AlertAnalyzer:
                     try:
                         return json.loads(kb_path.read_text(encoding="utf-8"))
                     except Exception as exc:
-                        logger.warning("Error reading runbook %s: %s", filename, exc)
+                        logger.warning("Error reading runbook %s: %s", filename, type(exc).__name__)
         return None
 
     async def generate_playbook(self, alert_type: str, context: str = "") -> list[str]:
@@ -242,7 +242,9 @@ class AlertAnalyzer:
             steps = [re.sub(r"^\d+[\.\)]\s*", "", line) for line in lines]
             return steps[:10]
         except Exception as exc:
-            logger.warning("LLM playbook generation failed, using standard fallback: %s", exc)
+            logger.warning(
+                "LLM playbook generation failed, using standard fallback: %s", type(exc).__name__
+            )
             return [
                 "Isolate affected host from network",
                 "Preserve volatile memory and logs",

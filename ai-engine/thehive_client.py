@@ -6,6 +6,7 @@ import logging
 import os
 
 import httpx
+from log_fields import log_id
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +58,13 @@ class TheHiveClient:
                 resp.raise_for_status()
                 case = resp.json()
                 logger.info(
-                    f"TheHive case created: {case.get('_id')} for alert {alert.get('alert_id')}"
+                    "TheHive case created: %s for alert %s",
+                    log_id(case.get("_id")),
+                    log_id(alert.get("alert_id")),
                 )
                 return case
         except Exception as e:
-            logger.error(f"TheHive case creation failed: {e}")
+            logger.error("TheHive case creation failed: %s", type(e).__name__)
             return None
 
     def _build_description(self, alert: dict, triage: dict) -> str:
