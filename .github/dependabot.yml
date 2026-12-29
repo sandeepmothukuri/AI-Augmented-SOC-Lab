@@ -2,6 +2,11 @@ version: 2
 updates:
   - package-ecosystem: pip
     directory: "/ai-engine"
+    groups:
+      langchain:
+        patterns:
+          - "langchain"
+          - "langchain-*"
     schedule:
       interval: weekly
     cooldown:
