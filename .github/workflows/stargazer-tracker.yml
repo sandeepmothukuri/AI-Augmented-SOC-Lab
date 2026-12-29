@@ -31,7 +31,7 @@ jobs:
           gh api -H "Accept: application/vnd.github.star+json" \
             --paginate "/repos/${REPO}/stargazers" \
             | jq -r '.[] | "\(.starred_at)|\(.user.login)|\(.user.html_url)"' \
-            > /tmp/stars.txt || true
+            > "$RUNNER_TEMP/stars.txt"
 
           {
             echo "# ⭐ Stargazers — ${REPO}"
@@ -40,14 +40,14 @@ jobs:
             echo ""
             echo "| Date | User | Profile |"
             echo "|---|---|---|"
-            sort -r /tmp/stars.txt \
+            sort -r "$RUNNER_TEMP/stars.txt" \
               | awk -F'|' '{printf "| %s | @%s | <%s> |\n", substr($1,1,10), $2, $3}'
           } > STARGAZERS.md
 
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet STARGAZERS.md 2>/dev/null; then
-            git add STARGAZERS.md
+          git add -- STARGAZERS.md
+          if ! git diff --cached --quiet -- STARGAZERS.md; then
             git commit -m "chore: refresh stargazer log"
             git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" \
               "HEAD:${GITHUB_REF_NAME}"
